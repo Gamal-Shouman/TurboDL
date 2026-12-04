@@ -1,0 +1,24 @@
+﻿<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>ext test</title>
+<style>body{background:#222;color:#ddd;font-family:sans-serif;margin:0;padding:30px}
+video{width:640px;height:360px;background:#000;display:block;margin:20px 0}</style>
+<script>
+const MSG = {download:"Download", thisVideo:"This video", wholePlaylist:"Whole playlist", best:"Best quality",
+  audio:"Audio only (MP3)", sent:"Sent to TurboDL âœ“", sentPlaylist:"Playlist sent âœ“", notRunning:"TurboDL app is not running"};
+window.__sent = [];
+window.chrome = {
+  i18n: { getMessage: k => MSG[k] || k, getUILanguage: () => "en" },
+  storage: { sync: { get: (d, cb) => cb(d) }, onChanged: { addListener() {} } },
+  runtime: { lastError: null, onMessage: { addListener() {} },
+    sendMessage: (m, cb) => { window.__sent.push(m); cb({ ok: true }); } },
+};
+</script>
+</head><body>
+<h3>Page with a video</h3>
+<video id="v" poster="" controls></video>
+<p>tiny video (should get no button):</p>
+<video style="width:120px;height:70px"></video>
+<script src="../extension/content.js"></script>
+</body></html>
+
+

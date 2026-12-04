@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# PyInstaller output (the exe goes to GitHub Releases, not into git)
+build/
+dist/
+*.spec
+
+# local helper binaries (ffmpeg etc.)
+bin/
+
+# editor / tooling
+.claude/
+.vscode/
+.idea/
