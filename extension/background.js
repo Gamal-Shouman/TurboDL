@@ -44,12 +44,12 @@ async function sendDownload(p) {
   try {
     const r = await api("/download", body);
     if (r && r.ok) {
-      flashBadge("✓", "#2fbf71");
+      flashBadge("✓", "#5FD3A5");
       return { ok: true };
     }
     return { ok: false, error: (r && r.error) || "error" };
   } catch (e) {
-    flashBadge("!", "#ef4444");
+    flashBadge("!", "#FF6B5B");
     return { ok: false, error: "not_running" };
   }
 }

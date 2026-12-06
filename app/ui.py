@@ -1,163 +1,25 @@
-"""PySide6 desktop interface."""
+"""PySide6 desktop interface (TurboDL "Signal" design)."""
 from __future__ import annotations
 
 import os
 import subprocess
 import sys
-from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QProcess, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QGuiApplication, QIcon, QLinearGradient,
-                           QPainter, QPainterPath, QPen, QPixmap, QPolygonF)
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
-                               QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
-                               QPushButton, QSpinBox, QStyle, QStyledItemDelegate, QSystemTrayIcon,
-                               QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, QObject, QProcess, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QGuiApplication, QIcon
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox,
+                               QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame,
+                               QHBoxLayout, QLabel, QLineEdit, QListView, QMainWindow, QMenu,
+                               QMessageBox, QPushButton, QSpinBox, QSystemTrayIcon, QTabWidget,
+                               QVBoxLayout, QWidget)
 
-from . import APP_NAME, APP_VERSION
-from .config import FROZEN, RESOURCE_DIR, Settings, find_tool, set_autostart
+from . import APP_NAME, theme
+from .config import FROZEN, Settings, find_tool, set_autostart
 from .engine import (ACTIVE, FINISHED, QUALITIES, DownloadManager, S, Task, has_playlist,
                      is_youtube, looks_like_url)
-from .i18n import lang, tr
-
-ROLE_ID = Qt.UserRole
-ROLE_KIND = Qt.UserRole + 1     # "task" | "group"
-ROLE_PROGRESS = Qt.UserRole + 2
-ROLE_STATUS = Qt.UserRole + 3
-
-COL_NAME, COL_SIZE, COL_PROGRESS, COL_SPEED, COL_ETA, COL_STATUS = range(6)
-
-ACCENT = "#4f7cff"
-STATUS_COLORS = {
-    S.DOWNLOADING: "#4f7cff", S.PROCESSING: "#a970ff", S.FETCHING: "#7f8aa3",
-    S.QUEUED: "#7f8aa3", S.DONE: "#2fbf71", S.SKIPPED: "#2fbf71",
-    S.PAUSED: "#f0a020", S.CANCELED: "#6b7280", S.ERROR: "#ef4444",
-}
-
-QSS = """
-* { font-family: 'Segoe UI', 'Tahoma'; font-size: 10pt; }
-QMainWindow, QDialog { background: #0f1320; }
-QWidget { color: #e6e9f2; }
-#Header { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1a2140, stop:1 #241a40); border-radius: 14px; }
-#Title { font-size: 17pt; font-weight: 700; color: white; }
-#Subtitle { color: #aab3cf; }
-QLineEdit, QComboBox, QSpinBox { background: #171c2e; border: 1px solid #2a3150; border-radius: 9px; padding: 7px 10px; selection-background-color: #4f7cff; }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid #4f7cff; }
-QSpinBox { min-width: 64px; }
-QSpinBox::up-button, QSpinBox::down-button { width: 20px; border: none; background: transparent; }
-QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: #2f3a63; border-radius: 4px; }
-QSpinBox::up-arrow { image: url(@ASSETS@/arrow-up.svg); width: 10px; height: 10px; }
-QSpinBox::down-arrow { image: url(@ASSETS@/arrow-down.svg); width: 10px; height: 10px; }
-QComboBox::drop-down { border: none; width: 24px; }
-QComboBox::down-arrow { image: url(@ASSETS@/arrow-down.svg); width: 12px; height: 12px; }
-QComboBox QAbstractItemView { background: #171c2e; border: 1px solid #2a3150; selection-background-color: #2b3d78; }
-QPushButton { background: #1c2238; border: 1px solid #2a3150; border-radius: 9px; padding: 7px 14px; }
-QPushButton:hover { background: #242b47; border-color: #3a4470; }
-QPushButton:pressed { background: #151a2b; }
-QPushButton#Primary { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4f7cff, stop:1 #7a5cff); border: none; color: white; font-weight: 600; padding: 8px 22px; }
-QPushButton#Primary:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #6a90ff, stop:1 #8f75ff); }
-QTreeWidget { background: #131828; border: 1px solid #222944; border-radius: 12px; alternate-background-color: #151b2d; outline: 0; }
-QTreeWidget::item { height: 34px; border: none; }
-QTreeWidget::item:selected { background: #22305c; }
-QHeaderView::section { background: #171c2e; color: #8f99b8; border: none; border-bottom: 1px solid #222944; padding: 7px; font-weight: 600; }
-QStatusBar { background: #0f1320; color: #8f99b8; }
-QMenu { background: #171c2e; border: 1px solid #2a3150; padding: 4px; }
-QMenu::item { padding: 6px 18px; border-radius: 6px; }
-QMenu::item:selected { background: #2b3d78; }
-QTabWidget::pane { border: 1px solid #222944; border-radius: 10px; top: -1px; }
-QTabBar::tab { background: #171c2e; padding: 8px 16px; border-top-left-radius: 8px; border-top-right-radius: 8px; margin: 0 2px; }
-QTabBar::tab:selected { background: #24305a; }
-QCheckBox { spacing: 8px; }
-QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #3a4470; border-radius: 4px; background: #171c2e; }
-QCheckBox::indicator:hover { border-color: #4f7cff; }
-QCheckBox::indicator:checked { background: #4f7cff; border-color: #4f7cff; image: url(@ASSETS@/check.svg); }
-#Banner { background: #3a2a10; color: #ffd27a; border: 1px solid #6b4e1a; border-radius: 9px; padding: 8px; }
-#Empty { color: #6f7a99; font-size: 11pt; }
-#Toast { background: #1c2238; border: 1px solid #3a4470; border-radius: 12px; }
-QScrollBar:vertical { background: transparent; width: 10px; }
-QScrollBar::handle:vertical { background: #2a3150; border-radius: 5px; min-height: 30px; }
-QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
-""".replace("@ASSETS@", str(RESOURCE_DIR / "assets").replace("\\", "/"))
-
-
-# ---------------------------------------------------------------- helpers
-LRM = "‎"   # keeps "12.5 MB/s" in left-to-right order inside Arabic (RTL) text
-
-
-def _size(n: float) -> str:
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if n < 1024:
-            return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
-        n /= 1024
-    return f"{n:.1f} PB"
-
-
-def bidi(text: str) -> str:
-    """In the Arabic (RTL) UI, show titles that start with Latin text left-to-right,
-    so "001. My video" doesn't come out as "My video .001"."""
-    if lang() != "ar":
-        return text
-    import unicodedata
-    for ch in text:
-        d = unicodedata.bidirectional(ch)
-        if d == "L":
-            return "‪" + text + "‬"
-        if d in ("R", "AL"):
-            return text
-    return text
-
-
-def human_size(n: float | None) -> str:
-    return f"{LRM}{_size(n)}{LRM}" if n else ""
-
-
-def human_speed(n: float | None) -> str:
-    return f"{LRM}{_size(n)}/s{LRM}" if n else ""
-
-
-def human_eta(sec: int | None) -> str:
-    if sec is None or sec < 0:
-        return ""
-    sec = int(sec)
-    h, rem = divmod(sec, 3600)
-    m, s = divmod(rem, 60)
-    return LRM + (f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}") + LRM
-
-
-def quality_label(q: str) -> str:
-    if q == "best":
-        return tr("q_best")
-    if q == "audio":
-        return tr("q_audio")
-    return {"2160": "4K (2160p)", "1440": "2K (1440p)"}.get(q, f"{q}p")
-
-
-def make_icon(size: int = 256) -> QPixmap:
-    pm = QPixmap(size, size)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    r = QRectF(size * 0.04, size * 0.04, size * 0.92, size * 0.92)
-    g = QLinearGradient(r.topLeft(), r.bottomRight())
-    g.setColorAt(0, QColor("#4f7cff"))
-    g.setColorAt(1, QColor("#8a5cff"))
-    path = QPainterPath()
-    path.addRoundedRect(r, size * 0.24, size * 0.24)
-    p.fillPath(path, QBrush(g))
-    # down arrow
-    w = size
-    pen = QPen(QColor("white"), w * 0.09, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-    p.setPen(pen)
-    p.drawLine(int(w * 0.5), int(w * 0.24), int(w * 0.5), int(w * 0.58))
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor("white"))
-    p.drawPolygon(QPolygonF([QPoint(int(w * 0.3), int(w * 0.48)), QPoint(int(w * 0.7), int(w * 0.48)),
-                             QPoint(int(w * 0.5), int(w * 0.7))]))
-    p.setPen(pen)
-    p.drawLine(int(w * 0.28), int(w * 0.78), int(w * 0.72), int(w * 0.78))
-    p.end()
-    return pm
+from .i18n import tr
+from .theme import icon, make_icon
+from .widgets import (DownloadDelegate, DownloadModel, ThumbCache, human_speed, quality_label)
 
 
 def open_path(path: str) -> None:
@@ -178,47 +40,18 @@ def reveal_path(path: str) -> None:
         open_path(os.path.dirname(path) if path else "")
 
 
-# ---------------------------------------------------------------- widgets
-class ProgressDelegate(QStyledItemDelegate):
-    def paint(self, painter: QPainter, option, index):
-        if index.column() != COL_PROGRESS:
-            return super().paint(painter, option, index)
-        if option.state & QStyle.State_Selected:
-            painter.fillRect(option.rect, QColor("#22305c"))
-        prog = index.data(ROLE_PROGRESS) or 0.0
-        status = index.data(ROLE_STATUS) or S.QUEUED
-        color = QColor(STATUS_COLORS.get(status, ACCENT))
-        rect = QRectF(option.rect.adjusted(8, 10, -8, -10))
-        painter.save()
-        painter.setRenderHint(QPainter.Antialiasing)
-        bg = QPainterPath()
-        bg.addRoundedRect(rect, rect.height() / 2, rect.height() / 2)
-        painter.fillPath(bg, QColor("#232a44"))
-        if prog > 0:
-            w = max(rect.height(), rect.width() * min(1.0, prog))
-            fill = QRectF(rect)
-            fill.setWidth(w)
-            if option.direction == Qt.RightToLeft:
-                fill.moveRight(rect.right())
-            fp = QPainterPath()
-            fp.addRoundedRect(fill, rect.height() / 2, rect.height() / 2)
-            painter.fillPath(fp, color)
-        painter.setPen(QColor("white"))
-        f = QFont(option.font)
-        f.setPointSizeF(8.5)
-        f.setBold(True)
-        painter.setFont(f)
-        painter.drawText(rect, Qt.AlignCenter, f"{prog * 100:.0f}%")
-        painter.restore()
-
-    def sizeHint(self, option, index):
-        s = super().sizeHint(option, index)
-        return QSize(max(s.width(), 140), 34)
+def apply_theme(app: QApplication, settings: Settings) -> None:
+    theme.apply(settings.get("theme"))
+    theme.load_fonts()
+    theme.clear_icon_cache()
+    app.setFont(theme.font(10))
+    app.setStyleSheet(theme.stylesheet())
 
 
+# ---------------------------------------------------------------- small widgets
 class Toast(QFrame):
-    """Small popup in the corner of the screen (clipboard link detected)."""
-    accepted = Signal(str, str)   # url, quality
+    """Corner popup when a video link is copied."""
+    accepted = Signal(str, str)
 
     def __init__(self, parent=None):
         super().__init__(parent, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
@@ -226,12 +59,18 @@ class Toast(QFrame):
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.url = ""
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(8)
+        head = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(make_icon(64).scaled(26, 26, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         self.title = QLabel(tr("clip_detect"))
         self.title.setStyleSheet("font-weight:700; font-size:11pt;")
+        head.addWidget(logo)
+        head.addWidget(self.title, 1)
         self.link = QLabel()
-        self.link.setStyleSheet("color:#aab3cf;")
-        self.link.setMaximumWidth(360)
+        self.link.setObjectName("Muted")
+        self.link.setMaximumWidth(380)
         row = QHBoxLayout()
         self.quality = QComboBox()
         for q in QUALITIES:
@@ -245,19 +84,18 @@ class Toast(QFrame):
         row.addStretch(1)
         row.addWidget(ign)
         row.addWidget(btn)
-        lay.addWidget(self.title)
+        lay.addLayout(head)
         lay.addWidget(self.link)
         lay.addLayout(row)
         self.timer = QTimer(self, singleShot=True, interval=10000, timeout=self.hide)
 
     def popup(self, url: str, default_quality: str):
         self.url = url
-        self.link.setText(self.fontMetrics().elidedText(url, Qt.ElideMiddle, 340))
-        i = self.quality.findData(default_quality)
-        self.quality.setCurrentIndex(max(0, i))
+        self.link.setText(self.fontMetrics().elidedText(url, Qt.ElideMiddle, 360))
+        self.quality.setCurrentIndex(max(0, self.quality.findData(default_quality)))
         self.adjustSize()
         geo = QGuiApplication.primaryScreen().availableGeometry()
-        self.move(geo.right() - self.width() - 20, geo.bottom() - self.height() - 20)
+        self.move(geo.right() - self.width() - 24, geo.bottom() - self.height() - 24)
         self.show()
         self.raise_()
         self.timer.start()
@@ -280,22 +118,43 @@ class Bridge(QObject):
     added = Signal(str)
 
 
+def icon_button(name: str, tip: str, slot, size: int = 20) -> QPushButton:
+    b = QPushButton()
+    b.setObjectName("Icon")
+    b.setIcon(icon(name, size=size))
+    b.setIconSize(QSize(size, size))
+    b.setToolTip(tip)
+    b.setCursor(Qt.PointingHandCursor)
+    b.clicked.connect(slot)
+    return b
+
+
 # ---------------------------------------------------------------- settings
 class SettingsDialog(QDialog):
     def __init__(self, settings: Settings, parent=None):
         super().__init__(parent)
         self.s = settings
         self.setWindowTitle(tr("settings"))
-        self.setMinimumWidth(560)
+        self.setMinimumWidth(600)
         tabs = QTabWidget()
 
-        # general
+        def form(w):
+            f = QFormLayout(w)
+            f.setContentsMargins(20, 18, 20, 18)
+            f.setVerticalSpacing(12)
+            f.setHorizontalSpacing(18)
+            return f
+
         g = QWidget()
-        fg = QFormLayout(g)
+        fg = form(g)
         self.language = QComboBox()
         self.language.addItem("العربية", "ar")
         self.language.addItem("English", "en")
         self.language.setCurrentIndex(0 if settings.get("language") == "ar" else 1)
+        self.theme_box = QComboBox()
+        self.theme_box.addItem(tr("s_theme_dark"), "dark")
+        self.theme_box.addItem(tr("s_theme_light"), "light")
+        self.theme_box.setCurrentIndex(max(0, self.theme_box.findData(settings.get("theme"))))
         self.folder = QLineEdit(settings.get("download_dir"))
         browse = QPushButton(tr("s_browse"))
         browse.clicked.connect(self._browse)
@@ -319,18 +178,16 @@ class SettingsDialog(QDialog):
         self.autostart = QCheckBox(tr("s_autostart"))
         self.autostart.setChecked(bool(settings.get("start_with_windows")))
         fg.addRow(tr("s_language"), self.language)
+        fg.addRow(tr("s_theme"), self.theme_box)
         fg.addRow(tr("s_folder"), frow)
         fg.addRow(tr("s_default_quality"), self.quality)
         fg.addRow(tr("s_audio_format"), self.audio_fmt)
-        fg.addRow(self.clipboard)
-        fg.addRow(self.notify)
-        fg.addRow(self.tray)
-        fg.addRow(self.autostart)
+        for w in (self.clipboard, self.notify, self.tray, self.autostart):
+            fg.addRow(w)
         tabs.addTab(g, tr("s_general"))
 
-        # speed
         sp = QWidget()
-        fs = QFormLayout(sp)
+        fs = form(sp)
         self.parallel = QSpinBox()
         self.parallel.setRange(1, 32)
         self.parallel.setValue(int(settings.get("max_parallel")))
@@ -353,9 +210,8 @@ class SettingsDialog(QDialog):
         fs.addRow(tr("s_speed_limit"), self.limit)
         tabs.addTab(sp, tr("s_speed"))
 
-        # files
         fl = QWidget()
-        ff = QFormLayout(fl)
+        ff = form(fl)
         self.prefer_mp4 = QCheckBox(tr("s_prefer_mp4"))
         self.prefer_mp4.setChecked(bool(settings.get("prefer_mp4")))
         self.pl_folder = QCheckBox(tr("s_playlist_folder"))
@@ -378,9 +234,8 @@ class SettingsDialog(QDialog):
             ff.addRow(w)
         tabs.addTab(fl, tr("s_files"))
 
-        # advanced
         adv = QWidget()
-        fa = QFormLayout(adv)
+        fa = form(adv)
         self.cookies = QComboBox()
         self.cookies.addItem(tr("s_none"), "")
         for b in ("firefox", "chrome", "edge", "brave", "opera", "vivaldi"):
@@ -395,7 +250,7 @@ class SettingsDialog(QDialog):
         tools = QLabel(tr("s_tools", f=ok(find_tool("ffmpeg")), n=ok(find_tool("node") or find_tool("deno"))))
         import yt_dlp.version
         engine_ver = QLabel(f"yt-dlp {yt_dlp.version.__version__}")
-        engine_ver.setStyleSheet("color:#8f99b8;")
+        engine_ver.setObjectName("Muted")
         self.update_btn = QPushButton(tr("s_update"))
         self.update_btn.clicked.connect(self._update_engine)
         fa.addRow(tr("s_cookies"), self.cookies)
@@ -408,7 +263,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(adv, tr("s_advanced"))
 
         note = QLabel(tr("s_restart_note"))
-        note.setStyleSheet("color:#8f99b8;")
+        note.setObjectName("Muted")
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Save).setText(tr("ok"))
         buttons.button(QDialogButtonBox.Save).setObjectName("Primary")
@@ -416,6 +271,8 @@ class SettingsDialog(QDialog):
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self.reject)
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 18, 18, 16)
+        lay.setSpacing(12)
         lay.addWidget(tabs)
         lay.addWidget(note)
         lay.addWidget(buttons)
@@ -446,6 +303,7 @@ class SettingsDialog(QDialog):
     def _save(self):
         self.s.update({
             "language": self.language.currentData(),
+            "theme": self.theme_box.currentData(),
             "download_dir": self.folder.text().strip() or self.s.get("download_dir"),
             "default_quality": self.quality.currentData(),
             "audio_format": self.audio_fmt.currentData(),
@@ -484,12 +342,11 @@ class MainWindow(QMainWindow):
         self.s = settings
         self.m = manager
         self.quitting = False
-        self.items: dict[str, QTreeWidgetItem] = {}
-        self.group_items: dict[str, QTreeWidgetItem] = {}
         self.icon = QIcon(make_icon(256))
         self.setWindowIcon(self.icon)
-        self.setWindowTitle(f"{APP_NAME}")
-        self.resize(1100, 680)
+        self.setWindowTitle(APP_NAME)
+        self.resize(1160, 740)
+        self.setMinimumSize(860, 520)
         self.bridge = Bridge()
         self.bridge.task_event.connect(self._on_task_event)
         self.bridge.show_window.connect(self.bring_to_front)
@@ -498,60 +355,83 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         root = QVBoxLayout(central)
-        root.setContentsMargins(16, 14, 16, 8)
-        root.setSpacing(12)
+        root.setContentsMargins(20, 18, 20, 10)
+        root.setSpacing(14)
 
-        # header with URL bar
+        # ---- header: identity, live speed, link field
         header = QFrame()
         header.setObjectName("Header")
         hl = QVBoxLayout(header)
-        hl.setContentsMargins(18, 14, 18, 16)
+        hl.setContentsMargins(22, 18, 22, 20)
+        hl.setSpacing(16)
         top = QHBoxLayout()
+        top.setSpacing(12)
         logo = QLabel()
-        logo.setPixmap(make_icon(40))
-        title = QLabel(APP_NAME)
-        title.setObjectName("Title")
-        sub = QLabel(tr("app_subtitle"))
-        sub.setObjectName("Subtitle")
+        logo.setPixmap(make_icon(96).scaled(42, 42, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        word = QLabel(APP_NAME)
+        word.setObjectName("Wordmark")
+        tag = QLabel(tr("app_subtitle"))
+        tag.setObjectName("Tagline")
         tcol = QVBoxLayout()
         tcol.setSpacing(0)
-        tcol.addWidget(title)
-        tcol.addWidget(sub)
+        tcol.addWidget(word)
+        tcol.addWidget(tag)
         top.addWidget(logo)
         top.addLayout(tcol)
         top.addStretch(1)
+        scol = QVBoxLayout()
+        scol.setSpacing(0)
+        self.speed_value = QLabel("0")
+        self.speed_value.setObjectName("SpeedValue")
+        self.speed_value.setAlignment(Qt.AlignVCenter | Qt.AlignTrailing)
+        self.speed_label = QLabel(tr("speed_now"))
+        self.speed_label.setObjectName("SpeedLabel")
+        self.speed_label.setAlignment(Qt.AlignVCenter | Qt.AlignTrailing)
+        scol.addWidget(self.speed_value)
+        scol.addWidget(self.speed_label)
+        top.addLayout(scol)
+        top.addSpacing(10)
+        top.addWidget(icon_button("settings", tr("settings"), self._open_settings, 22))
         hl.addLayout(top)
 
         bar = QHBoxLayout()
+        bar.setSpacing(10)
         self.url_edit = QLineEdit()
+        self.url_edit.setObjectName("UrlField")
         self.url_edit.setPlaceholderText(tr("paste_hint"))
         self.url_edit.setClearButtonEnabled(True)
         self.url_edit.returnPressed.connect(self._download_clicked)
-        self.url_edit.setLayoutDirection(Qt.LeftToRight)
-        paste = QPushButton(tr("paste"))
-        paste.clicked.connect(self._paste)
+        self.url_edit.addAction(icon("link", theme.T["muted"]), QLineEdit.LeadingPosition)
+        paste_act = QAction(icon("paste", theme.T["text"]), tr("paste"), self.url_edit)
+        paste_act.setToolTip(tr("paste"))
+        paste_act.triggered.connect(self._paste)
+        self.url_edit.addAction(paste_act, QLineEdit.TrailingPosition)
         self.quality = QComboBox()
+        self.quality.setObjectName("QualityBox")
         for q in QUALITIES:
-            self.quality.addItem(quality_label(q), q)
+            self.quality.addItem(icon("music" if q == "audio" else "film", theme.T["muted"], 16), quality_label(q), q)
         self.quality.setCurrentIndex(max(0, self.quality.findData(settings.get("default_quality"))))
         dl = QPushButton(tr("download"))
         dl.setObjectName("Primary")
+        dl.setIcon(icon("download", theme.T["on_accent"], 18))
+        dl.setCursor(Qt.PointingHandCursor)
         dl.clicked.connect(self._download_clicked)
         bar.addWidget(self.url_edit, 1)
-        bar.addWidget(paste)
         bar.addWidget(self.quality)
         bar.addWidget(dl)
         hl.addLayout(bar)
         root.addWidget(header)
 
-        # missing helpers (ffmpeg / JavaScript runtime) -> banner with one-click install
+        # ---- missing helpers banner (ffmpeg / Node.js) with one-click install
         self.banner = QFrame()
         self.banner.setObjectName("Banner")
         bl = QHBoxLayout(self.banner)
-        bl.setContentsMargins(10, 6, 10, 6)
+        bl.setContentsMargins(14, 8, 10, 8)
         self.banner_text = QLabel()
+        self.banner_text.setObjectName("BannerText")
         self.banner_text.setWordWrap(True)
         self.banner_btn = QPushButton(tr("install_tools"))
+        self.banner_btn.setObjectName("Primary")
         self.banner_btn.clicked.connect(self._install_tools)
         bl.addWidget(self.banner_text, 1)
         bl.addWidget(self.banner_btn)
@@ -559,57 +439,90 @@ class MainWindow(QMainWindow):
         self._tools_queue: list[str] = []
         self._update_banner()
 
-        # toolbar
+        # ---- filters + list actions
         tb = QHBoxLayout()
-        for text, slot in ((tr("pause_all"), manager.pause_all), (tr("resume_all"), manager.resume_all),
-                           (tr("clear_done"), manager.clear_finished),
-                           (tr("open_folder"), lambda: self._open_download_dir())):
-            b = QPushButton(text)
-            b.clicked.connect(slot)
-            tb.addWidget(b)
+        tb.setSpacing(6)
+        fbar = QFrame()
+        fbar.setObjectName("FilterBar")
+        fl = QHBoxLayout(fbar)
+        fl.setContentsMargins(4, 4, 4, 4)
+        fl.setSpacing(2)
+        self.filter_group = QButtonGroup(self)
+        self.filter_buttons: dict[str, QPushButton] = {}
+        for key in ("all", "active", "done", "failed"):
+            b = QPushButton()
+            b.setObjectName("Filter")
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _c=False, k=key: self._set_filter(k))
+            self.filter_group.addButton(b)
+            self.filter_buttons[key] = b
+            fl.addWidget(b)
+        self.filter_buttons["all"].setChecked(True)
+        tb.addWidget(fbar)
         tb.addStretch(1)
-        tb.addWidget(QLabel(tr("parallel")))
+        par_label = QLabel(tr("parallel_label"))
+        par_label.setObjectName("Muted")
         self.parallel = QSpinBox()
         self.parallel.setRange(1, 32)
         self.parallel.setValue(int(settings.get("max_parallel")))
+        self.parallel.setToolTip(tr("s_max_parallel"))
         self.parallel.valueChanged.connect(manager.set_max_parallel)
+        tb.addWidget(par_label)
         tb.addWidget(self.parallel)
-        sbtn = QPushButton("⚙  " + tr("settings"))
-        sbtn.clicked.connect(self._open_settings)
-        tb.addWidget(sbtn)
+        tb.addSpacing(10)
+        tb.addWidget(icon_button("pause_all", tr("pause_all"), manager.pause_all))
+        tb.addWidget(icon_button("resume_all", tr("resume_all"), manager.resume_all))
+        tb.addWidget(icon_button("clear", tr("clear_done"), manager.clear_finished))
+        tb.addWidget(icon_button("folder", tr("open_folder"), self._open_download_dir))
         root.addLayout(tb)
 
-        # list
-        self.tree = QTreeWidget()
-        self.tree.setColumnCount(6)
-        self.tree.setHeaderLabels([tr("col_name"), tr("col_size"), tr("col_progress"),
-                                   tr("col_speed"), tr("col_eta"), tr("col_status")])
-        self.tree.setRootIsDecorated(True)
-        self.tree.setAlternatingRowColors(True)
-        self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.tree.setUniformRowHeights(True)
-        self.tree.setIndentation(18)
-        self.tree.setItemDelegate(ProgressDelegate(self.tree))
-        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.tree.customContextMenuRequested.connect(self._context_menu)
-        self.tree.itemDoubleClicked.connect(self._double_click)
-        h = self.tree.header()
-        h.setSectionResizeMode(COL_NAME, QHeaderView.Stretch)
-        for c, w in ((COL_SIZE, 90), (COL_PROGRESS, 170), (COL_SPEED, 100), (COL_ETA, 80), (COL_STATUS, 170)):
-            h.setSectionResizeMode(c, QHeaderView.Interactive)
-            self.tree.setColumnWidth(c, w)
-        h.setStretchLastSection(False)
+        # ---- the list
+        self.thumbs = ThumbCache(self)
+        self.model = DownloadModel(self)
+        self.view = QListView()
+        self.view.setObjectName("Downloads")
+        self.view.setModel(self.model)
+        self.view.setMouseTracking(True)
+        self.view.setUniformItemSizes(True)
+        self.view.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.view.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.view.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.view.customContextMenuRequested.connect(self._context_menu)
+        self.view.doubleClicked.connect(self._double_click)
+        self.delegate = DownloadDelegate(self.model, self.thumbs, self.view)
+        self.delegate.action.connect(self._row_action)
+        self.view.setItemDelegate(self.delegate)
+        self.thumbs.updated.connect(self.view.viewport().update)
+        self.view.viewport().installEventFilter(self)
 
-        self.empty = QLabel(tr("empty_hint"), self.tree.viewport())
+        self.empty = QWidget(self.view.viewport())
         self.empty.setObjectName("Empty")
-        self.empty.setAlignment(Qt.AlignCenter)
-        self.tree.viewport().installEventFilter(self)
-        root.addWidget(self.tree, 1)
+        el = QVBoxLayout(self.empty)
+        el.setAlignment(Qt.AlignCenter)
+        el.setSpacing(8)
+        eicon = QLabel()
+        eicon.setPixmap(theme.svg_icon_pixmap("download", theme.T["accent"], 44))
+        eicon.setAlignment(Qt.AlignCenter)
+        self.empty_title = QLabel(tr("empty_title"))
+        self.empty_title.setObjectName("EmptyTitle")
+        self.empty_title.setAlignment(Qt.AlignCenter)
+        self.empty_text = QLabel(tr("empty_text"))
+        self.empty_text.setObjectName("EmptyText")
+        self.empty_text.setAlignment(Qt.AlignCenter)
+        self.empty_text.setWordWrap(True)
+        self.empty_text.setMaximumWidth(460)
+        el.addWidget(eicon)
+        el.addWidget(self.empty_title)
+        el.addWidget(self.empty_text, 0, Qt.AlignCenter)
+        root.addWidget(self.view, 1)
         self.setCentralWidget(central)
 
-        # status bar
+        # ---- status bar
         self.status_left = QLabel()
         self.status_right = QLabel()
+        self.statusBar().setSizeGripEnabled(False)
         self.statusBar().addWidget(self.status_left, 1)
         self.statusBar().addPermanentWidget(self.status_right)
         if server_ok:
@@ -618,7 +531,7 @@ class MainWindow(QMainWindow):
             self.server_label = tr("server_fail", p=settings.get("server_port"), e=server_error)
             QTimer.singleShot(500, lambda: QMessageBox.warning(self, APP_NAME, self.server_label))
 
-        # tray
+        # ---- tray
         self.tray = QSystemTrayIcon(self.icon, self)
         menu = QMenu()
         menu.addAction(tr("tray_show"), self.bring_to_front)
@@ -633,7 +546,7 @@ class MainWindow(QMainWindow):
         self.tray.show()
         self._tray_hint_shown = False
 
-        # clipboard watcher
+        # ---- clipboard watcher
         self.toast = Toast()
         self.toast.accepted.connect(lambda u, q: self.add_url(u, q))
         self._last_clip = QGuiApplication.clipboard().text().strip()
@@ -700,10 +613,13 @@ class MainWindow(QMainWindow):
         proc.start("winget", ["install", "--id", pkg, "-e", "--silent",
                               "--accept-source-agreements", "--accept-package-agreements"])
 
-    # ------------------------------------------------------------ events
+    # ------------------------------------------------------------ window events
     def eventFilter(self, obj, ev):
-        if obj is self.tree.viewport() and ev.type() == QEvent.Resize:
-            self.empty.resize(self.tree.viewport().size())
+        if obj is self.view.viewport() and ev.type() == QEvent.Resize:
+            self.empty.resize(self.view.viewport().size())
+        if obj is self.view.viewport() and ev.type() == QEvent.Leave:
+            self.delegate.hover = (-1, None)
+            self.view.viewport().update()
         return super().eventFilter(obj, ev)
 
     def closeEvent(self, e):
@@ -792,169 +708,114 @@ class MainWindow(QMainWindow):
             siblings = [t for t in self.m.snapshot() if t.group_id == task.group_id]
             if siblings and all(t.status in FINISHED or t.status == S.ERROR for t in siblings):
                 self.tray.showMessage(tr("finished_title"),
-                                      f"{task.group_title} — {tr('items', n=len(siblings))}", self.icon, 5000)
+                                      f"{task.group_title}\n{tr('items', n=len(siblings))}", self.icon, 5000)
 
-    # ------------------------------------------------------------ refresh
+    # ------------------------------------------------------------ list
+    def _set_filter(self, key: str):
+        self.model.filter = key
+        self.refresh()
+
     def refresh(self):
         tasks = self.m.snapshot()
-        alive = set()
-        groups: dict[str, list[Task]] = {}
-        for t in tasks:
-            alive.add(t.id)
-            parent = None
-            if t.group_id:
-                groups.setdefault(t.group_id, []).append(t)
-                parent = self.group_items.get(t.group_id)
-                if parent is None:
-                    parent = QTreeWidgetItem(self.tree)
-                    parent.setData(0, ROLE_ID, t.group_id)
-                    parent.setData(0, ROLE_KIND, "group")
-                    parent.setExpanded(False)
-                    f = parent.font(0)
-                    f.setBold(True)
-                    parent.setFont(0, f)
-                    self.group_items[t.group_id] = parent
-            item = self.items.get(t.id)
-            if item is None:
-                item = QTreeWidgetItem(parent) if parent else QTreeWidgetItem(self.tree)
-                item.setData(0, ROLE_ID, t.id)
-                item.setData(0, ROLE_KIND, "task")
-                self.items[t.id] = item
-            self._fill(item, t)
-
-        for tid in [k for k in self.items if k not in alive]:
-            it = self.items.pop(tid)
-            (it.parent() or self.tree.invisibleRootItem()).removeChild(it)
-        for gid in list(self.group_items):
-            if gid not in groups:
-                it = self.group_items.pop(gid)
-                self.tree.invisibleRootItem().removeChild(it)
-            else:
-                self._fill_group(self.group_items[gid], groups[gid])
-
-        self.empty.setVisible(not tasks)
-        active = sum(1 for t in tasks if t.status in ACTIVE)
-        queued = sum(1 for t in tasks if t.status == S.QUEUED)
-        done = sum(1 for t in tasks if t.status in (S.DONE, S.SKIPPED))
-        speed = self.m.total_speed()
-        self.status_left.setText(tr("active_count", a=active, q=queued, d=done) + "    ·    " + self.server_label)
-        self.status_right.setText(tr("total_speed", s=human_speed(speed) or "0 B/s"))
-        self.tray.setToolTip(f"{APP_NAME} — {active} ↓ {human_speed(speed)}")
-
-    def _status_text(self, t: Task) -> str:
-        text = tr("st_" + t.status)
-        if t.stage and t.status in (S.DOWNLOADING, S.PROCESSING):
-            key = "stage_" + t.stage
-            stage = tr(key) if tr(key) != key else t.stage
-            stage = stage.replace("video", tr("w_video")).replace("audio", tr("w_audio"))
-            text += f" · {stage}"
-        if t.status == S.ERROR and t.error:
-            text += f": {t.error}"
-        return text
-
-    def _fill(self, item: QTreeWidgetItem, t: Task):
-        name = t.title
-        if t.group_id and t.index:
-            name = f"{int(t.index):03d}. {name}"
-        if t.quality == "audio":
-            name = "♪ " + name
-        item.setText(COL_NAME, bidi(name))
-        item.setToolTip(COL_NAME, f"{t.title}\n{t.url}" + (f"\n{t.filepath}" if t.filepath else ""))
-        item.setText(COL_SIZE, human_size(t.total))
-        item.setData(COL_PROGRESS, ROLE_PROGRESS, t.progress)
-        item.setData(COL_PROGRESS, ROLE_STATUS, t.status)
-        item.setText(COL_SPEED, human_speed(t.speed) if t.status == S.DOWNLOADING else "")
-        item.setText(COL_ETA, human_eta(t.eta) if t.status == S.DOWNLOADING else "")
-        st = self._status_text(t)
-        item.setText(COL_STATUS, st)
-        item.setToolTip(COL_STATUS, st)
-        item.setForeground(COL_STATUS, QBrush(QColor(STATUS_COLORS.get(t.status, "#e6e9f2"))))
-
-    def _fill_group(self, item: QTreeWidgetItem, tasks: list[Task]):
-        n = len(tasks)
-        done = sum(1 for t in tasks if t.status in (S.DONE, S.SKIPPED))
-        active = [t for t in tasks if t.status in ACTIVE]
-        errors = sum(1 for t in tasks if t.status == S.ERROR)
-        prog = sum(t.progress for t in tasks) / n if n else 0
-        speed = sum(t.speed or 0 for t in tasks if t.status == S.DOWNLOADING)
-        total = sum(t.total or 0 for t in tasks)
-        item.setText(COL_NAME, f"📁 {bidi(tasks[0].group_title or '')}  ({tr('items', n=n)})")
-        item.setText(COL_SIZE, human_size(total))
-        if active:
-            status = S.DOWNLOADING
-        elif done == n:
-            status = S.DONE
-        elif errors and errors + done == n:
-            status = S.ERROR
-        elif any(t.status == S.QUEUED for t in tasks):
-            status = S.QUEUED
-        elif any(t.status == S.PAUSED for t in tasks):
-            status = S.PAUSED
+        self.model.refresh(tasks)
+        for key, b in self.filter_buttons.items():
+            n = self.model.counts.get(key, 0)
+            b.setText(f"{tr('f_' + key)}  {n}" if n else tr("f_" + key))
+        self.empty.setVisible(not self.model.rows)
+        if tasks and not self.model.rows:
+            self.empty_title.setText(tr("empty_filter"))
+            self.empty_text.setText("")
         else:
-            status = S.DONE
-        item.setData(COL_PROGRESS, ROLE_PROGRESS, prog)
-        item.setData(COL_PROGRESS, ROLE_STATUS, status)
-        item.setText(COL_SPEED, human_speed(speed))
-        remaining = sum(max(0, (t.total or 0) - (t.downloaded or 0)) for t in tasks if t.status not in FINISHED)
-        item.setText(COL_ETA, human_eta(int(remaining / speed)) if speed > 0 and remaining else "")
-        txt = f"{done}/{n} · {tr('st_' + status)}"
-        if errors:
-            txt += f" · {errors} {tr('st_error')}"
-        item.setText(COL_STATUS, txt)
-        item.setForeground(COL_STATUS, QBrush(QColor(STATUS_COLORS.get(status, "#e6e9f2"))))
+            self.empty_title.setText(tr("empty_title"))
+            self.empty_text.setText(tr("empty_text"))
+        speed = self.m.total_speed()
+        active = sum(1 for t in tasks if t.status in ACTIVE)
+        self.speed_value.setText(human_speed(speed) if speed else "‎0 B/s‎")
+        self.speed_label.setText(tr("speed_now_n", n=active) if active else tr("speed_now"))
+        queued = sum(1 for t in tasks if t.status == S.QUEUED)
+        self.status_left.setText(self.server_label)
+        self.status_right.setText(tr("queued_n", n=queued) if queued else "")
+        self.tray.setToolTip(f"{APP_NAME}\n{human_speed(speed)}" if speed else APP_NAME)
 
-    # ------------------------------------------------------------ actions
+    def _row_action(self, kind: str, key: str, act: str):
+        if kind == "group":
+            if act == "toggle":
+                self.model.toggle(key)
+            else:
+                ids = [t.id for t in self.model.groups.get(key, [])]
+                for i in ids:
+                    (self.m.pause if act == "pause" else self.m.resume)(i)
+            self.refresh()
+            return
+        t = self.m.tasks.get(key)
+        if not t:
+            return
+        if act == "pause":
+            self.m.pause(key)
+        elif act == "resume":
+            self.m.resume(key)
+        elif act == "cancel":
+            self.m.cancel(key)
+        elif act == "retry":
+            self.m.retry(key)
+        elif act == "remove":
+            self.m.remove(key)
+        elif act == "open" and t.filepath and os.path.exists(t.filepath):
+            open_path(t.filepath)
+        elif act == "folder":
+            reveal_path(t.filepath) if t.filepath else open_path(t.out_dir)
+        self.refresh()
+
     def _selected_task_ids(self) -> list[str]:
         ids: list[str] = []
-        for it in self.tree.selectedItems():
-            if it.data(0, ROLE_KIND) == "group":
-                for i in range(it.childCount()):
-                    ids.append(it.child(i).data(0, ROLE_ID))
+        for idx in self.view.selectionModel().selectedIndexes():
+            kind, key = self.model.rows[idx.row()]
+            if kind == "group":
+                ids += [t.id for t in self.model.groups.get(key, [])]
             else:
-                ids.append(it.data(0, ROLE_ID))
+                ids.append(key)
         return list(dict.fromkeys(ids))
 
     def _context_menu(self, pos):
+        idx = self.view.indexAt(pos)
+        if idx.isValid() and not self.view.selectionModel().isSelected(idx):
+            self.view.selectionModel().select(idx, self.view.selectionModel().ClearAndSelect)
         ids = self._selected_task_ids()
-        if not ids:
-            return
         tasks = [self.m.tasks[i] for i in ids if i in self.m.tasks]
         if not tasks:
             return
         menu = QMenu(self)
         statuses = {t.status for t in tasks}
         if statuses & (ACTIVE | {S.QUEUED}):
-            menu.addAction(tr("m_pause"), lambda: [self.m.pause(i) for i in ids])
+            menu.addAction(icon("pause"), tr("m_pause"), lambda: [self.m.pause(i) for i in ids])
         if statuses & {S.PAUSED}:
-            menu.addAction(tr("m_resume"), lambda: [self.m.resume(i) for i in ids])
+            menu.addAction(icon("play"), tr("m_resume"), lambda: [self.m.resume(i) for i in ids])
         if statuses & {S.ERROR, S.CANCELED}:
-            menu.addAction(tr("m_retry"), lambda: [self.m.retry(i) for i in ids])
+            menu.addAction(icon("retry"), tr("m_retry"), lambda: [self.m.retry(i) for i in ids])
         if statuses & (ACTIVE | {S.QUEUED, S.PAUSED}):
-            menu.addAction(tr("m_cancel"), lambda: [self.m.cancel(i) for i in ids])
+            menu.addAction(icon("close"), tr("m_cancel"), lambda: [self.m.cancel(i) for i in ids])
         menu.addSeparator()
         if len(tasks) == 1:
             t = tasks[0]
             if t.filepath and os.path.exists(t.filepath):
-                menu.addAction(tr("m_open_file"), lambda: open_path(t.filepath))
-                menu.addAction(tr("m_show_folder"), lambda: reveal_path(t.filepath))
-            else:
-                menu.addAction(tr("m_show_folder"), lambda: open_path(t.out_dir) if os.path.isdir(t.out_dir) else None)
-            menu.addAction(tr("m_copy_link"), lambda: QGuiApplication.clipboard().setText(t.url))
+                menu.addAction(icon("play"), tr("m_open_file"), lambda: open_path(t.filepath))
+                menu.addAction(icon("folder"), tr("m_show_folder"), lambda: reveal_path(t.filepath))
+            elif os.path.isdir(t.out_dir):
+                menu.addAction(icon("folder"), tr("m_show_folder"), lambda: open_path(t.out_dir))
+            menu.addAction(icon("link"), tr("m_copy_link"), lambda: QGuiApplication.clipboard().setText(t.url))
             if t.error:
                 menu.addAction(tr("m_copy_error"), lambda: QGuiApplication.clipboard().setText(t.error))
         menu.addSeparator()
-        menu.addAction(tr("m_remove"), lambda: [self.m.remove(i) for i in ids])
+        menu.addAction(icon("clear"), tr("m_remove"), lambda: [self.m.remove(i) for i in ids])
         if any(t.filepath for t in tasks):
             menu.addAction(tr("m_remove_file"), lambda: [self.m.remove(i, delete_file=True) for i in ids])
-        menu.exec(self.tree.viewport().mapToGlobal(pos))
+        menu.exec(self.view.viewport().mapToGlobal(pos))
         self.refresh()
 
-    def _double_click(self, item, _col):
-        if item.data(0, ROLE_KIND) != "task":
-            return
-        t = self.m.tasks.get(item.data(0, ROLE_ID))
-        if t and t.filepath and os.path.exists(t.filepath):
-            open_path(t.filepath)
+    def _double_click(self, index):
+        kind, obj = self.model.entry(index.row())
+        if kind in ("task", "child") and obj and obj.filepath and os.path.exists(obj.filepath):
+            open_path(obj.filepath)
 
     def _open_download_dir(self):
         d = self.s.get("download_dir")
@@ -962,12 +823,16 @@ class MainWindow(QMainWindow):
         open_path(d)
 
     def _open_settings(self):
+        old_theme = self.s.get("theme")
         dlg = SettingsDialog(self.s, self)
         if dlg.exec():
             self.parallel.blockSignals(True)
             self.parallel.setValue(int(self.s.get("max_parallel")))
             self.parallel.blockSignals(False)
             self.quality.setCurrentIndex(max(0, self.quality.findData(self.s.get("default_quality"))))
+            if self.s.get("theme") != old_theme:
+                apply_theme(QApplication.instance(), self.s)
+                self.view.viewport().update()
             with self.m.lock:
                 self.m.cond.notify_all()
 

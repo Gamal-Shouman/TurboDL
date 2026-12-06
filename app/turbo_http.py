@@ -98,6 +98,23 @@ class TurboHttpFD(HttpFD):
         errors: list[BaseException] = []
         counters = {'bytes': sum(min(chunk, total - i * chunk) for i in done)}
         start_bytes = counters['bytes']
+        active: dict[int, int] = {}       # chunk index -> bytes received so far (in-flight chunks)
+
+        def segments(max_buckets=48):
+            """Per-part completion (0..1) for the UI's segmented progress bar."""
+            fr = []
+            for i in range(n_chunks):
+                if i in done:
+                    fr.append(1.0)
+                else:
+                    size = min(chunk, total - i * chunk)
+                    fr.append(min(1.0, active.get(i, 0) / size) if size else 0.0)
+            buckets = min(max_buckets, n_chunks)
+            out = []
+            for b in range(buckets):
+                s, e = b * n_chunks // buckets, (b + 1) * n_chunks // buckets
+                out.append(round(sum(fr[s:e]) / max(1, e - s), 3))
+            return out
         ratelimit = self.params.get('ratelimit')
 
         work = queue.Queue()
@@ -150,6 +167,7 @@ class TurboHttpFD(HttpFD):
                                     fh.write(data)
                                     counters['bytes'] += len(data)
                                 pos += len(data)
+                                active[idx] = pos - begin
                                 throttle()
                             resp.close()
                             if pos <= end and not stop.is_set():
@@ -171,6 +189,7 @@ class TurboHttpFD(HttpFD):
                     if pos > end:
                         with lock:
                             done.add(idx)
+                    active.pop(idx, None)
             except BaseException as e:
                 errors.append(e)
                 stop.set()
@@ -207,6 +226,7 @@ class TurboHttpFD(HttpFD):
                     'speed': speed,
                     'elapsed': now - start_time,
                     'turbo_connections': sum(t.is_alive() for t in threads),
+                    'turbo_segments': segments(),
                 }, info_dict)
         except BaseException:
             stop.set()

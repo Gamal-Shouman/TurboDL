@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 
 app = QGuiApplication(sys.argv)
-from app.ui import make_icon  # noqa: E402
+from app.theme import make_icon  # noqa: E402
 
 ext = ROOT / "extension" / "icons"
 ext.mkdir(parents=True, exist_ok=True)

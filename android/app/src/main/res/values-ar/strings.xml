@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">محمّل فيديوهات سريع</string>
+
+    <string name="tab_downloads">التحميلات</string>
+    <string name="tab_search">بحث</string>
+    <string name="tab_browser">المتصفح</string>
+    <string name="tab_settings">الإعدادات</string>
+
+    <string name="speed_now">السرعة دلوقتي</string>
+    <string name="speed_running">%1$d شغّال</string>
+    <string name="link_hint">الصق لينك، أو اكتب اسم فيديو تدوّر عليه</string>
+    <string name="paste">لصق</string>
+    <string name="clear">مسح</string>
+    <string name="download">تحميل</string>
+    <string name="added">اتضاف للتحميلات</string>
+    <string name="no_link">مفيش لينك في اللي اتبعت</string>
+    <string name="quality">الجودة</string>
+    <string name="q_best">أعلى جودة</string>
+    <string name="q_audio">صوت بس</string>
+    <string name="q_4k">4K</string>
+
+    <string name="f_all">الكل</string>
+    <string name="f_active">شغّال</string>
+    <string name="f_done">اكتمل</string>
+    <string name="f_failed">فشل</string>
+
+    <string name="empty_title">ابدأ بلينك</string>
+    <string name="empty_text">الصق لينك فيديو أو قائمة تشغيل فوق، أو اعمل شير لأي فيديو من يوتيوب لـ TurboDL، أو دوّر من هنا.</string>
+    <string name="empty_filter">مفيش حاجة هنا</string>
+
+    <string name="st_queued">في الانتظار</string>
+    <string name="st_fetching">بيجيب البيانات</string>
+    <string name="st_downloading">بيحمّل</string>
+    <string name="st_processing">بيخلّص</string>
+    <string name="st_done">اكتمل</string>
+    <string name="st_paused">متوقف</string>
+    <string name="st_error">فشل</string>
+    <string name="st_canceled">اتلغى</string>
+    <string name="stage_video">الصورة</string>
+    <string name="stage_audio">الصوت</string>
+    <string name="stage_merging">بيدمج الصوت والصورة</string>
+    <string name="stage_converting">بيحوّل الصيغة</string>
+    <string name="stage_saving">بيحفظ في المكتبة</string>
+
+    <string name="items">%1$d فيديو</string>
+    <string name="n_done">%1$d اكتمل</string>
+    <string name="n_failed">%1$d فشل</string>
+    <string name="left">فاضل %1$s</string>
+
+    <string name="a_pause">إيقاف مؤقت</string>
+    <string name="a_resume">استئناف</string>
+    <string name="a_cancel">إلغاء</string>
+    <string name="a_retry">حاول تاني</string>
+    <string name="a_remove">شيل من القائمة</string>
+    <string name="a_delete_file">شيل وامسح الملف</string>
+    <string name="a_open">تشغيل</string>
+    <string name="a_share">مشاركة</string>
+    <string name="a_copy_link">نسخ اللينك</string>
+    <string name="a_copy_error">نسخ الخطأ</string>
+    <string name="a_expand">عرض الفيديوهات</string>
+    <string name="a_collapse">إخفاء الفيديوهات</string>
+    <string name="a_pause_all">إيقاف الكل</string>
+    <string name="a_resume_all">استئناف الكل</string>
+    <string name="a_clear_done">مسح المكتمل</string>
+    <string name="a_more">المزيد</string>
+    <string name="copied">اتنسخ</string>
+    <string name="cant_open">مفيش برنامج على الموبايل يفتح الملف ده</string>
+
+    <string name="engine_loading">بنجهّز محرك التحميل لأول مرة…</string>
+    <string name="engine_failed">محرك التحميل ما اشتغلش: %1$s</string>
+
+    <string name="search_hint">دوّر على يوتيوب</string>
+    <string name="search_empty">اكتب اللي بتدوّر عليه ودوس بحث.</string>
+    <string name="search_none">مفيش نتايج للبحث ده</string>
+    <string name="search_failed">البحث ما اشتغلش. اتأكد من النت وجرّب تاني.</string>
+    <string name="retry">جرّب تاني</string>
+    <string name="recent">دوّرت عليه قبل كده</string>
+    <string name="views">%1$s مشاهدة</string>
+
+    <string name="browser_hint">دوّر في جوجل أو اكتب لينك</string>
+    <string name="browser_download">تحميل الفيديو</string>
+    <string name="browser_start">افتح موقع، شغّل الفيديو، ودوس تحميل الفيديو.</string>
+    <string name="back">رجوع</string>
+    <string name="forward">قدّام</string>
+    <string name="reload">تحديث</string>
+    <string name="home">صفحة البداية</string>
+
+    <string name="playlist_q">الفيديو ده جزء من قائمة تشغيل</string>
+    <string name="only_video">الفيديو ده بس</string>
+    <string name="whole_playlist">القائمة كلها</string>
+
+    <string name="s_downloads">التحميل</string>
+    <string name="s_parallel">في نفس الوقت</string>
+    <string name="s_parallel_desc">كام فيديو يتحمّلوا مع بعض</string>
+    <string name="s_connections">اتصالات لكل فيديو</string>
+    <string name="s_connections_desc">اتصالات أكتر يعني الفيديو يخلص أسرع</string>
+    <string name="s_quality">الجودة الافتراضية</string>
+    <string name="s_audio_format">صيغة الصوت</string>
+    <string name="s_prefer_mp4">فضّل MP4</string>
+    <string name="s_prefer_mp4_desc">بيشتغل على أي موبايل أو تلفزيون</string>
+    <string name="s_playlist_folder">فولدر لكل قائمة تشغيل</string>
+    <string name="s_where">الفيديوهات بتتحفظ في Movies/TurboDL والصوت في Music/TurboDL.</string>
+    <string name="s_look">الشكل</string>
+    <string name="s_theme">المظهر</string>
+    <string name="theme_system">زي الموبايل</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_light">فاتح</string>
+    <string name="s_language">اللغة</string>
+    <string name="lang_system">لغة الموبايل</string>
+    <string name="s_engine">محرك التحميل</string>
+    <string name="s_update">حدّث دلوقتي</string>
+    <string name="s_updating">بيحدّث…</string>
+    <string name="s_updated">على آخر إصدار</string>
+    <string name="s_update_failed">التحديث ما نجحش. جرّب بعدين.</string>
+    <string name="s_auto_update">حدّث تلقائي</string>
+    <string name="s_auto_update_desc">المواقع بتتغير كتير، والمحرك الجديد بيخلّي التحميل شغّال.</string>
+    <string name="s_about">عن التطبيق</string>
+    <string name="s_privacy">كل حاجة بتحصل على موبايلك. مفيش حسابات ولا تتبّع ولا إعلانات.</string>
+    <string name="s_version">الإصدار %1$s</string>
+    <string name="s_source">الكود على GitHub</string>
+
+    <string name="ch_progress">تقدّم التحميل</string>
+    <string name="ch_done">التحميلات المكتملة</string>
+    <string name="n_running">%1$d بيتحمّل</string>
+    <string name="n_preparing">بيجهّز…</string>
+    <string name="n_finished">التحميل خلص</string>
+    <string name="n_failed_title">التحميل فشل</string>
+</resources>

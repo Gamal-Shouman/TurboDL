@@ -39,7 +39,7 @@ def main() -> int:
     from .engine import DownloadManager
     from .i18n import set_language
     from .server import ApiServer
-    from .ui import QSS, MainWindow
+    from .ui import MainWindow, apply_theme
 
     if sys.platform == "win32":
         try:
@@ -53,7 +53,7 @@ def main() -> int:
     app.setApplicationName(APP_NAME)
     app.setQuitOnLastWindowClosed(False)
     app.setStyle("Fusion")
-    app.setStyleSheet(QSS)
+    apply_theme(app, settings)
     if settings.get("language") == "ar":
         app.setLayoutDirection(Qt.RightToLeft)
 

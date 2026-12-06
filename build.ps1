@@ -1,6 +1,7 @@
-# Build dist\TurboDL.exe (single file, no Python needed on the target PC).
-#   powershell -ExecutionPolicy Bypass -File build.ps1
+﻿# Build dist\TurboDL.exe (single file, no Python needed on the target PC).
+#   powershell -ExecutionPolicy Bypass -File build.ps1 [-dist <output folder>]
 # Re-run it whenever you want a newer yt-dlp inside the exe (it upgrades yt-dlp first).
+param([string]$dist = "dist")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $py = ".\.venv\Scripts\python.exe"
@@ -20,7 +21,7 @@ $excludes = @(
   "tkinter", "unittest", "pydoc"
 ) | ForEach-Object { "--exclude-module"; $_ }
 
-& $py -m PyInstaller --noconfirm --clean --onefile --windowed `
+& $py -m PyInstaller --noconfirm --clean --onefile --windowed --distpath $dist `
   --name TurboDL `
   --icon assets\icon.ico `
   --add-data "assets;assets" `
@@ -31,8 +32,9 @@ $excludes = @(
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 
 # ship the browser extension next to the exe so dist\ can be copied as-is
-Remove-Item dist\extension -Recurse -ErrorAction SilentlyContinue
-Copy-Item extension dist\extension -Recurse
+Remove-Item $dist\extension -Recurse -ErrorAction SilentlyContinue
+Copy-Item extension $dist\extension -Recurse
 
 Write-Host ""
-Write-Host ("Built: " + (Resolve-Path dist\TurboDL.exe) + "  (" + [math]::Round((Get-Item dist\TurboDL.exe).Length / 1MB) + " MB)") -ForegroundColor Green
+Write-Host ("Built: " + (Resolve-Path $dist\TurboDL.exe) + "  (" + [math]::Round((Get-Item $dist\TurboDL.exe).Length / 1MB) + " MB)") -ForegroundColor Green
+

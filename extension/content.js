@@ -26,28 +26,28 @@
     .wrap { position: fixed; display: none; z-index: 2147483647; direction: ${isRTL ? "rtl" : "ltr"}; }
     .wrap.show { display: block; }
     .btn { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 10px;
-      border: 0; border-radius: 17px; cursor: pointer; color: #fff; font-size: 13px; font-weight: 600;
-      background: linear-gradient(90deg, #4f7cff, #7a5cff); box-shadow: 0 4px 16px rgba(0,0,0,.35);
+      border: 0; border-radius: 17px; cursor: pointer; color: #1F1600; font-size: 13px; font-weight: 700;
+      background: #FFB627; box-shadow: 0 4px 16px rgba(0,0,0,.35);
       opacity: .93; transition: transform .12s, opacity .12s; white-space: nowrap; }
     .btn:hover { opacity: 1; transform: translateY(-1px); }
     .btn svg { width: 18px; height: 18px; flex: none; }
     .menu { display: none; position: absolute; top: 40px; ${isRTL ? "right" : "left"}: 0; min-width: 230px;
-      background: #171c2e; border: 1px solid #2f3758; border-radius: 12px; padding: 6px; color: #e6e9f2;
+      background: #0F3E43; border: 1px solid #1F5D64; border-radius: 12px; padding: 6px; color: #E8F1EF;
       box-shadow: 0 10px 30px rgba(0,0,0,.45); }
     .menu.open { display: block; }
-    .sec { font-size: 11px; color: #8f99b8; padding: 6px 10px 3px; text-transform: uppercase; letter-spacing: .03em; }
+    .sec { font-size: 11px; color: #93B5B1; padding: 6px 10px 3px; }
     .item { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 0; background: none;
-      color: #e6e9f2; font-size: 13px; padding: 8px 10px; border-radius: 8px; cursor: pointer; text-align: start; }
-    .item:hover { background: #2b3d78; }
-    .item small { color: #8f99b8; font-size: 11px; }
-    .sep { height: 1px; background: #2a3150; margin: 5px 4px; }
+      color: #E8F1EF; font-size: 13px; padding: 8px 10px; border-radius: 8px; cursor: pointer; text-align: start; }
+    .item:hover { background: #145057; }
+    .item small { color: #93B5B1; font-size: 11px; }
+    .sep { height: 1px; background: #1F5D64; margin: 5px 4px; }
     .toast { position: fixed; bottom: 24px; ${isRTL ? "left" : "right"}: 24px; max-width: 360px; padding: 12px 16px;
-      border-radius: 12px; color: #fff; font-size: 13px; background: #1c2238; border: 1px solid #3a4470;
+      border-radius: 12px; color: #fff; font-size: 13px; background: #145057; border: 1px solid #1F5D64;
       box-shadow: 0 8px 24px rgba(0,0,0,.4); opacity: 0; transform: translateY(10px); transition: all .2s;
       pointer-events: none; direction: ${isRTL ? "rtl" : "ltr"}; }
     .toast.show { opacity: 1; transform: none; }
-    .toast.ok { border-color: #2fbf71; }
-    .toast.err { border-color: #ef4444; }
+    .toast.ok { border-color: #5FD3A5; }
+    .toast.err { border-color: #FF6B5B; }
   </style>
   <div class="wrap">
     <button class="btn" title="TurboDL">

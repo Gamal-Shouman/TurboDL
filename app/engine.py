@@ -72,6 +72,8 @@ class Task:
     _prefetched_at: float = field(default=0.0, repr=False)
     _cookies: list | None = field(default=None, repr=False)
     _tmpfiles: set = field(default_factory=set, repr=False)
+    _segments: list | None = field(default=None, repr=False)     # per-part progress (multi-connection)
+    _conns: int = field(default=0, repr=False)                   # live connections
 
     def to_json(self) -> dict:
         return {k: v for k, v in asdict(self).items() if not k.startswith("_")}
@@ -706,6 +708,8 @@ class DownloadManager:
                 task.total = total
                 task.downloaded = downloaded
                 task.stage = ""
+            task._segments = d.get("turbo_segments")
+            task._conns = d.get("turbo_connections") or 0
             task.speed = d.get("speed") or 0
             task.eta = d.get("eta")
             if task.status != S.DOWNLOADING:

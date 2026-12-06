@@ -33,6 +33,7 @@ def default_download_dir() -> str:
 
 DEFAULTS: dict = {
     "language": "ar",                 # ar | en
+    "theme": "dark",                  # dark | light
     "download_dir": default_download_dir(),
     "max_parallel": 3,                # how many videos download at the same time
     "fragments": 8,                   # concurrent fragments per video (HLS/DASH)
